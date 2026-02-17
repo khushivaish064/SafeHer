@@ -1,0 +1,169 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SafeHer Emergency</title>
+
+<link rel="manifest" href="manifest.json" />
+<link rel="stylesheet" href="style.css" />
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+
+</head>
+
+<body>
+
+<div class="container">
+  <h1>🚨 SafeHer Emergency</h1>
+  <p>Your personal safety partner 💖</p>
+</div>
+
+<div class="mainCards">
+
+  <!-- SOS CARD -->
+  <div class="box sosBox">
+
+    <button id="sos">🚨 SEND SOS</button>
+    <p id="status"></p>
+
+    <button onclick="startListening()">🎤 Start Voice SOS</button>
+    <button onclick="stopListening()">🛑 Stop</button>
+
+    <h2>Emergency Contacts</h2>
+
+    <input id="contactName" placeholder="Name">
+    <input id="contactPhone" placeholder="+91XXXXXXXXXX">
+    <button onclick="addContact()">Add Contact</button>
+
+    <ul id="contactList"></ul>
+
+  </div>
+<div class="card audio-card">
+    <h2 class="audio-title">🎤 Audio Recording</h2>
+
+    <div class="audio-controls">
+        <button id="startRecord" class="record-btn start">
+            ▶ Start Recording
+        </button>
+
+        <button id="stopRecord" class="record-btn stop">
+            ■ Stop Recording
+        </button>
+    </div>
+
+    <p id="recordStatus" class="record-status">Status: Idle</p>
+
+    <!-- Optional: playback -->
+    <audio id="audioPlayer" controls style="margin-top:15px; width:100%; display:none;"></audio>
+</div>
+
+
+
+  <!-- MAP CARD -->
+  <div class="box mapBox">
+
+    <h2>Find Safe Route</h2>
+
+    <input id="source" placeholder="Enter Source">
+    <input id="destination" placeholder="Enter Destination">
+    <button onclick="openSafeRoute()">Find Safe Route</button>
+    <p style="margin-top:15px;font-size:14px;color:#666;">
+      Opens OpenStreetMap with safest route preview
+    </p>
+
+  </div>
+  
+
+
+</div>
+
+
+<script src="app.js"></script>
+<script src="server.js"></script>
+<script src="voicescript.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.index("service-worker.js");
+}
+
+if(!localStorage.getItem("visited")){
+  alert("Welcome to SafeHer 💖 Allow location & install shortcut.");
+  localStorage.setItem("visited",true);
+}
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+let recorder = null;
+let chunks = [];
+
+// 🎤 START RECORDING
+document.getElementById("startRecord").addEventListener("click", async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        recorder = new MediaRecorder(stream);
+
+        recorder.ondataavailable = (e) => {
+            if (e.data.size > 0) {
+                chunks.push(e.data);
+            }
+        };
+
+        recorder.onstop = () => {
+            const blob = new Blob(chunks, { type: "audio/webm" });
+            chunks = [];
+            uploadAudio(blob);
+        };
+
+        recorder.start();
+        document.getElementById("recordStatus").innerText = "Status: Recording...";
+        console.log("🎤 Recording started");
+
+    } catch (err) {
+        alert("Microphone allow karo!");
+        console.error("Mic error:", err);
+    }
+});
+
+// ⏹ STOP RECORDING
+document.getElementById("stopRecord").addEventListener("click", () => {
+    if (recorder && recorder.state !== "inactive") {
+        recorder.stop();
+        document.getElementById("recordStatus").innerText = "Status: Saving...";
+        console.log("🛑 Recording stopped");
+    }
+});
+
+// 📤 UPLOAD FUNCTION
+async function uploadAudio(blob) {
+    const formData = new FormData();
+    formData.append("audio", blob, "recording.webm");
+
+    try {
+        const res = await fetch("http://localhost:5000/upload-audio", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await res.json();
+        console.log("✅ Uploaded:", data);
+
+        document.getElementById("recordStatus").innerText = "Status: Saved ✅";
+
+    } catch (err) {
+        console.error("❌ Upload error:", err);
+        document.getElementById("recordStatus").innerText = "Status: Upload Failed ❌";
+    }
+}
+
+});
+</script>
+
+</body>
+</html>
